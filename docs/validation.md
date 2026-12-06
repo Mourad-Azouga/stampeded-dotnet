@@ -1,5 +1,26 @@
 # Validation record
 
+## Upstream 0.11.0 upgrade for 0.2.0 on 2026-12-06
+
+The pin moved to `stampeded-ffi` 0.11.0 (archive SHA-256
+`c5e9a2fd42c83395fd2ed9f56331a9fbe3b9894937ea2753d93ffc3a7cb2b4d9`, matching the crates.io index),
+which resolves `stampeded` 0.11.0 and schema version 9. `native/Cargo.lock` is the lockfile shipped
+inside the published FFI archive, byte for byte. The C header is byte-identical to 0.4.1.
+
+Checked locally on Linux x64 (WSL2 Ubuntu 24.04) with .NET SDK 10.0.115, Rust 1.99.0,
+PostgreSQL 18.7 with private-CA TLS, and Mailpit 1.32.0:
+
+- `build-native.sh` built the 0.11.0 shared library in release mode and staged the header and a
+  fresh-install script with all nine migrations; `verify-upstream.sh` passed.
+- The solution built with no warnings and formatting passed.
+- **All 130 .NET tests passed with zero skips**, with database, TLS and workload tests required.
+- The new `UpstreamFeatureTests` and `HostingTests` passed five more consecutive runs (30 tests each).
+- The upstream crate's `rules` (3) and `connect` (1) tests passed. Its `c_abi` test was not run to
+  completion: it compiles a C program with `-std=c23`, which the local gcc 13 rejects. CI uses gcc 14.
+
+**Pending before release:** the Windows x64 and macOS ARM64 native jobs and the upstream `c_abi`
+test must pass in CI.
+
 ## Published FFI migration on 2026-10-30
 
 The binding now builds `stampeded-ffi` 0.4.1 directly from its checksum-pinned crates.io archive.
@@ -7,6 +28,15 @@ The resolved core is `stampeded` 0.4.1. The copied Rust connector has been remov
 published header is staged for P/Invoke and NuGet packaging. The fresh-install SQL is generated
 from the core's five numbered migrations and records their SQLx checksums. Existing databases
 require the matching upstream daemon's `--migrate`.
+
+### NuGet preview release on 2026-10-30
+
+[Release run 41068764576](https://github.com/Mourad-Azouga/stampeded-dotnet/actions/runs/41068764576)
+passed the Linux x64, Windows x64, macOS ARM64, PostgreSQL integration and publish jobs on its
+third attempt. NuGet.org returned `Created` for both `Stampeded.NET.0.1.2-preview.1.nupkg` and
+`Stampeded.NET.Hosting.0.1.2-preview.1.nupkg`. The first two attempts failed at the NuGet trusted
+publishing token exchange; no package push occurred in those attempts. Package ingestion and a
+fresh external consumer install have not yet been checked.
 
 ### GitHub Actions validation on 2026-10-30
 
@@ -16,7 +46,7 @@ integration job passed the upstream C ABI lifecycle and connection tests against
 then passed all 29 .NET tests with zero skips, including private-CA TLS and Mailpit workloads.
 The combined NuGet package passed verification with three native assets. This is validation of
 commit `0f4a7405fbd064eef773559ccdf22dc0e5ac4377` and its `0.1.0-preview.1` packages. The
-`0.1.2-preview.1` release requires a new successful CI run before publication.
+`0.1.2-preview.1` release was subsequently validated and pushed in the run above.
 
 ### Earlier local checks
 

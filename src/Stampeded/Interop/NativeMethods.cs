@@ -95,6 +95,22 @@ internal static partial class NativeMethods
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     internal static partial void LeaseFree(nint lease);
 
+    [LibraryImport(Library, EntryPoint = "stampeded_cron_check", StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    internal static partial int CronCheck(string expression, string timeZone, out nint dstPolicy);
+
+    [LibraryImport(Library, EntryPoint = "stampeded_lifecycle_states")]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    internal static partial nint LifecycleStates();
+
+    [LibraryImport(Library, EntryPoint = "stampeded_lifecycle_events")]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    internal static partial nint LifecycleEvents();
+
+    [LibraryImport(Library, EntryPoint = "stampeded_lifecycle_apply", StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    internal static partial int LifecycleApply(string state, string lifecycleEvent, out nint nextState);
+
     [LibraryImport(Library, EntryPoint = "stampeded_steps_load", StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     internal static partial nint StepsLoad(string? checkpoint);

@@ -9,13 +9,16 @@ This is an independent, unofficial integration maintained by Mourad Azouga. Its 
 upstream `libstampeded_ffi` C ABI. The upstream library owns database connections, enqueueing,
 claiming, heartbeats and outcome reporting. Your application executes the job handlers in C#.
 
-**Development preview.** Version `0.1.2-preview.1` can be published manually through GitHub Actions
-after the full CI run passes. This binding targets .NET 10, PostgreSQL 18+, the published
-`stampeded-ffi` 0.4.1 crate and its `stampeded` 0.4.1 core (schema version 5). CI passed on Linux x64, Windows x64 and
-macOS ARM64. The PostgreSQL integration job passed the upstream C ABI/database tests and all 29
-.NET tests, including TLS and Mailpit workloads, with no skips. It verified a NuGet package with
-all three native assets. See the [validation record](docs/validation.md) and the
+Version `0.2.0` of [`Stampeded.NET`](https://www.nuget.org/packages/Stampeded.NET) and
+[`Stampeded.NET.Hosting`](https://www.nuget.org/packages/Stampeded.NET.Hosting) targets .NET 10,
+PostgreSQL 18+, the published `stampeded-ffi` 0.11.0 crate and its `stampeded` 0.11.0 core
+(schema version 9). Release CI builds and tests Linux x64, Windows x64 and macOS ARM64, runs the
+PostgreSQL C ABI and .NET integration tests, and verifies a NuGet package with all three native
+assets. See the [changelog](changelog.md), [validation record](docs/validation.md) and the
 [historical 0.4.0 upstream review](docs/upstream-0.4-review.md).
+
+**Upgrading from 0.1.x:** migrate the database to schema 9 with a 0.11.x upstream daemon's
+`--migrate` before deploying 0.2.0. See [compatibility](docs/compatibility.md) for each migration.
 
 ## Build from source
 
@@ -35,7 +38,7 @@ dotnet build Stampeded.slnx -c Release
 The build compiles the published `stampeded-ffi` crate directly. No Rust source or Git submodule
 is kept in this repository. `native/upstream.json` pins its version and archive checksum;
 `native/Cargo.lock` pins its dependencies. The shared library is staged in `runtimes/<rid>/native/`.
-To refresh the published FFI within its current `0.4.x` series and dependencies:
+To refresh the published FFI within its current `0.11.x` series and dependencies:
 
 ```sh
 bash scripts/build-native.sh --update
@@ -58,7 +61,7 @@ Stampeded call. Otherwise .NET uses its normal native-library resolution, includ
 assets. Do not change this setting after loading the library.
 
 ```csharp
-Console.WriteLine(StampededRuntime.Version); // C ABI version, currently 0.4.1
+Console.WriteLine(StampededRuntime.Version); // C ABI version, currently 0.11.0
 ```
 
 ## PostgreSQL setup
@@ -84,7 +87,7 @@ The Compose URL is `postgres://stampeded:stampeded@localhost:55432/stampeded`.
 Run the upstream daemon against the same database/schema for scheduling, recovery, expiry,
 retention and administration. Start it with `--no-worker` when the jobs are handled by your C#
 application, so its built-in worker does not consume those jobs. Use a daemon compatible with the
-resolved core crate version; the .NET package does not include it. Core 0.4.1 records schema version 5.
+resolved core crate version; the .NET package does not include it. Core 0.11.0 records schema version 9.
 For an existing database, run that daemon with `--migrate` to upgrade it in place. Connecting from
 C# does not migrate the database. The packaged `schema.sql` is for fresh installs only; Compose
 initialization scripts also run only when its database volume is first created.
@@ -174,6 +177,29 @@ Jobs may run more than once. A checkpoint cannot atomically cover an external em
 write. Derive idempotency keys from the job ID and store references to large files instead of their
 contents. The upstream daemon remains necessary for recovery after worker death.
 
+## Operations: pause, cancel, resurrect, schedules
+
+Pausing a queue, cancelling a job and resurrecting a discarded or cancelled job are upstream operator
+actions. The C ABI does not export them, so use the upstream daemon's MCP tools or the equivalent SQL:
+
+```sql
+INSERT INTO stampeded_queue_policies (queue, paused) VALUES ('mail', true)
+ON CONFLICT (queue) DO UPDATE SET paused = true;
+```
+
+A paused queue hands out no leases to `StampededPuller` or the hosted worker. Enqueueing and
+schedules continue, and leases already held finish normally. Set `paused = false` to resume.
+Schedules can set `max_attempts`, `max_interruptions` and `expire_seconds`; scheduled jobs arrive
+with those values on `lease.Job`.
+
+The lifecycle and cron rules are read from the loaded C ABI:
+
+```csharp
+JobLifecycle.TryApply(JobState.Discarded, JobEvents.Resurrect, out var next); // true, Available
+JobLifecycle.CanApply(JobState.Executing, JobEvents.Cancel);                  // false
+StampededCron.Check("0 3 * * *", "Europe/Paris");                             // DstPolicy.WallClock
+```
+
 ## Verify and package
 
 After building the native library:
@@ -193,7 +219,7 @@ bash scripts/verify-upstream.sh
 dotnet format Stampeded.slnx --verify-no-changes --no-restore
 dotnet pack src/Stampeded/Stampeded.csproj -c Release --no-build -o artifacts/packages
 dotnet pack src/Stampeded.Hosting/Stampeded.Hosting.csproj -c Release --no-build -o artifacts/packages
-bash scripts/verify-package.sh artifacts/packages/Stampeded.NET.0.1.2-preview.1.nupkg
+bash scripts/verify-package.sh artifacts/packages/Stampeded.NET.0.2.0.nupkg
 ```
 
 A package contains only the native assets staged before packing. A local Linux-only package cannot
@@ -206,10 +232,9 @@ for repository owner `Mourad-Azouga`, repository `stampeded-dotnet`, workflow fi
 and environment `Production`. The policy belongs to NuGet.org account `mourad_12` and allows
 publishing new packages and new versions for `Stampeded.NET` and `Stampeded.NET.Hosting`.
 
-After the release changes are on `main`, run the `ci` workflow manually from GitHub Actions on
-`main`. The workflow rebuilds and verifies
-both `0.1.2-preview.1` packages, then publishes the core package followed by Hosting using a
-short-lived key. Ordinary pushes and pull requests never publish packages.
+For a release, run the `ci` workflow manually from GitHub Actions on `main`. The workflow rebuilds
+and verifies both packages, then publishes the core package followed by Hosting using a short-lived
+key. Ordinary pushes and pull requests never publish packages.
 
 See [the workload testing guide](docs/testing.md) for the local Mailpit inbox, real PDF attachments,
 private-CA TLS and required test settings.
@@ -230,7 +255,7 @@ Packaging includes that provenance, the lockfile, published header, migrations, 
 and upstream license.
 Verification rejects stale prepared files after native inputs change.
 
-To upgrade within `0.4.x`, run `bash scripts/build-native.sh --update`, review and commit the pins,
+To upgrade within `0.11.x`, run `bash scripts/build-native.sh --update`, review and commit the pins,
 and rerun the native, database and package checks. A new release series requires an explicit pin change.
 NuGet consumers receive compiled native assets and do not need Rust or a source checkout.
 

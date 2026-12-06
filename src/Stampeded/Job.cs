@@ -18,6 +18,13 @@ public sealed record Job
     public required short Attempt { get; init; }
     public required short MaxAttempts { get; init; }
     public required short Priority { get; init; }
+    /// <summary>Worker deaths so far; counted separately from attempts.</summary>
+    public short Interruptions { get; init; }
+    /// <summary>Interruptions tolerated before the job is discarded; 0 makes the first one terminal.</summary>
+    public short MaxInterruptions { get; init; }
+    /// <summary>Times the job was handed back unstarted, for example by tenant throttling.</summary>
+    public short Deferrals { get; init; }
+    public short MaxDeferrals { get; init; }
     public required DateTimeOffset ScheduledAt { get; init; }
     public required DateTimeOffset InsertedAt { get; init; }
     public DateTimeOffset? FinishedAt { get; init; }

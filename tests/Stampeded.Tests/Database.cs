@@ -52,6 +52,22 @@ internal sealed class Database : IAsyncDisposable
         await command.ExecuteNonQueryAsync();
     }
 
+    public async Task<T> ScalarAsync<T>(string sql, params object[] parameters)
+    {
+        await using var command = DataSource.CreateCommand(sql);
+        foreach (var parameter in parameters)
+            command.Parameters.AddWithValue(parameter);
+        return (T)(await command.ExecuteScalarAsync())!;
+    }
+
+    public async Task<int> AffectedAsync(string sql, params object[] parameters)
+    {
+        await using var command = DataSource.CreateCommand(sql);
+        foreach (var parameter in parameters)
+            command.Parameters.AddWithValue(parameter);
+        return await command.ExecuteNonQueryAsync();
+    }
+
     public async Task<JsonElement> ReadAsync(Guid id)
     {
         await using var command = DataSource.CreateCommand("SELECT row_to_json(j)::text FROM stampeded_jobs j WHERE id = $1");
@@ -94,10 +110,22 @@ internal sealed class Database : IAsyncDisposable
 public sealed class PostgresFactAttribute : FactAttribute
 {
     public PostgresFactAttribute([CallerFilePath] string? sourceFilePath = null,
-        [CallerLineNumber] int sourceLineNumber = 0) : base(sourceFilePath, sourceLineNumber)
-    {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("STAMPEDED_TEST_CONNECTION_STRING")) &&
-            Environment.GetEnvironmentVariable("STAMPEDED_REQUIRE_DATABASE_TESTS") != "1")
-            Skip = "Set STAMPEDED_TEST_CONNECTION_STRING to run PostgreSQL 18 integration tests.";
-    }
+        [CallerLineNumber] int sourceLineNumber = 0) : base(sourceFilePath, sourceLineNumber) =>
+        Skip = PostgresTests.SkipReason;
+}
+
+public sealed class PostgresTheoryAttribute : TheoryAttribute
+{
+    public PostgresTheoryAttribute([CallerFilePath] string? sourceFilePath = null,
+        [CallerLineNumber] int sourceLineNumber = 0) : base(sourceFilePath, sourceLineNumber) =>
+        Skip = PostgresTests.SkipReason;
+}
+
+internal static class PostgresTests
+{
+    internal static string? SkipReason =>
+        string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("STAMPEDED_TEST_CONNECTION_STRING")) &&
+        Environment.GetEnvironmentVariable("STAMPEDED_REQUIRE_DATABASE_TESTS") != "1"
+            ? "Set STAMPEDED_TEST_CONNECTION_STRING to run PostgreSQL 18 integration tests."
+            : null;
 }

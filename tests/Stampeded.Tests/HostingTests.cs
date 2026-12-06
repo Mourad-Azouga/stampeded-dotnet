@@ -100,6 +100,29 @@ public sealed class HostingTests
         Assert.Equal(0, row.GetProperty("attempt").GetInt32());
     }
 
+    [PostgresFact]
+    public async Task HostedWorkerIdlesOnAPausedQueueAndDrainsItAfterResume()
+    {
+        await using var database = await Database.CreateAsync();
+        await UpstreamFeatureTests.PauseAsync(database, "mail");
+        using var host = CreateHost(database);
+        var id = Enqueue(database);
+        await host.StartAsync();
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+            var waiting = await database.ReadAsync(id);
+            Assert.Equal("available", waiting.GetProperty("state").GetString());
+            Assert.Equal(0, waiting.GetProperty("attempt").GetInt32());
+            Assert.Empty(host.Services.GetRequiredService<Tracking>().Instances);
+
+            await UpstreamFeatureTests.ResumeAsync(database, "mail");
+            var row = await database.WaitForAsync(id, "completed");
+            Assert.Equal(1, row.GetProperty("attempt").GetInt32());
+        }
+        finally { await host.StopAsync(); }
+    }
+
     [Fact]
     public void DuplicateClientRegistrationIsRejected()
     {

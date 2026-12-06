@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/seuros/stampeded",
   "ffiCrate": "stampeded-ffi",
-  "ffiVersion": "0.4.1",
-  "ffiChecksum": "e4fa2035ab1d665e749bb7938f355e650e6a11d4ba50f0a3a092ec81775a1b4b"
+  "ffiVersion": "0.11.0",
+  "ffiChecksum": "c5e9a2fd42c83395fd2ed9f56331a9fbe3b9894937ea2753d93ffc3a7cb2b4d9"
 }

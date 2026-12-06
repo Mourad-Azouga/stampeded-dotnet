@@ -55,9 +55,33 @@ absolute paths for certificate and artifact environment variables.
   evidence of exactly-once delivery across a process kill or an ambiguous SMTP acknowledgement.
 - The TLS case checks `pg_stat_ssl` for the native pool and rejects a different, untrusted CA.
 
-`SchemaCompatibilityTests` also checks schema version 5, distinct hourly/daily deduplication windows,
+`SchemaCompatibilityTests` also checks schema version 9, distinct hourly/daily deduplication windows,
 and the upstream colon-scope forgery fix. The separate [upstream review](upstream-0.4-review.md)
 records the byte-escape scope collision that remains outside those passing cases.
+
+## Upstream 0.11 coverage
+
+`LifecycleTests` need only the native library. They check every state and event the library
+lists, all 56 state/event pairs against the upstream 0.11 transition table (including `resurrect`),
+error preservation for unknown events, and `StampededCron.Check` for DST suggestions, unknown zones
+and invalid expressions.
+
+`UpstreamFeatureTests` need PostgreSQL. Operator actions that the C ABI does not export run the same
+SQL as upstream's Rust `Queue::pause_queue`, `resume_queue`, `cancel` and `resurrect`. They cover:
+
+- the nine-migration ledger and the new columns;
+- paused queues: enqueue still works, pullers get nothing until resume, wildcard pullers still
+  serve other queues, held leases still checkpoint and complete, policy rows keep their other
+  settings, and schedules keep firing into the paused queue;
+- schedule limits: attempts, interruptions and expiry reach the lease, defaults stay 25/1/3600,
+  zero interruptions makes the first worker loss terminal, and out-of-range values are rejected;
+- an unknown schedule time zone firing in UTC without rolling back a healthy schedule in the same tick;
+- 16 concurrent `stampeded_create_queue` calls for one queue, and parallel provisioning of different queues;
+- cancellation freeing a unique key, cancellation of a retryable job, and refusal to cancel a running lease;
+- resurrecting discarded and cancelled jobs with reset attempts and interruptions, and refusing a completed job;
+- a multi-queue puller taking turns between its queues.
+
+`HostingTests` also checks that the hosted worker idles on a paused queue and drains it after resume.
 
 ## Stop the test services
 

@@ -24,9 +24,10 @@ The scheduler and maintenance daemon run separately using the upstream project's
 3. `StampededClient.cs`: follow connect, typed argument serialization and native enqueue.
 4. `StampededPuller.cs`, `JobLease.cs`: follow polling, snapshot copying and consuming outcomes.
 5. `JobSteps.cs`, `JobContext.cs`: Rust step records and persisted checkpoints.
-6. `IJobHandler.cs` and `samples/Stampeded.Sample/Program.cs`: application-level handler contract.
-7. `src/Stampeded.Hosting`: scoped dispatch and host lifecycle.
-8. `tests/Stampeded.Tests`: ABI boundary, database results and hosting behavior.
+6. `JobLifecycle.cs`, `StampededCron.cs`: stateless upstream rules read from the C ABI.
+7. `IJobHandler.cs` and `samples/Stampeded.Sample/Program.cs`: application-level handler contract.
+8. `src/Stampeded.Hosting`: scoped dispatch and host lifecycle.
+9. `tests/Stampeded.Tests`: ABI boundary, database results and hosting behavior.
 
 ## Native lifetime rules
 
